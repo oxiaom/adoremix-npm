@@ -1,0 +1,100 @@
+name: cleanup-versions
+
+# 清理 npm 上已废弃/有缺陷的历史版本。
+#
+# 为什么用 workflow 而不是本地跑：
+#   NPM_TOKEN 配在仓库 Secrets 里（本地没有），CI 里能拿到。
+#
+# 两种清理方式：
+#   deprecate —— 标记"别用这个版本"，npm install 时会打黄条警告。
+#                **版本还在**，已经 lock 了这个版本的客户不受影响。
+#   unpublish —— 彻底从 registry 删掉。已经 lock 了这个版本的客户
+#                npm install 会直接失败（找不到版本）。
+#
+# 默认只 deprecate。要彻底删某个版本，把它加到 UNPUBLISH_VERSIONS。
+#
+# 手动触发：workflow_dispatch
+#   - versions: 要处理的版本号，空格分隔，如 "1.0.82 1.0.84"
+#   - mode: deprecate（默认）| unpublish | both
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: '版本号，空格分隔。留空则用默认清单'
+        required: false
+      mode:
+        description: 'deprecate | unpublish | both'
+        required: false
+        default: deprecate
+      reason:
+        description: '废弃原因（会显示给 npm 用户）'
+        required: false
+        default: '该版本存在已知缺陷或已被后续版本取代，请升级到最新版本'
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Configure npm token
+        run: npm config set //registry.npmjs.org/:_authToken ${{ secrets.NPM_TOKEN }}
+
+      - name: Determine versions
+        id: vers
+        run: |
+          # 默认清单：changelog 明确标注废弃/被取代的版本
+          DEFAULT="1.0.82 1.0.84 1.0.86 1.0.92 1.0.93 1.0.96"
+          if [ -n "${{ inputs.versions }}" ]; then
+            echo "list=${{ inputs.versions }}" >> $GITHUB_OUTPUT
+          else
+            echo "list=$DEFAULT" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Deprecate
+        if: inputs.mode != 'unpublish'
+        run: |
+          REASON="${{ inputs.reason }}"
+          for v in ${{ steps.vers.outputs.list }}; do
+            for pkg in adoremix adoremix-win32-x64 adoremix-linux-x64 \
+                       adoremix-linux-arm64 adoremix-linux-arm adoremix-darwin-arm64; do
+              FULL="@oxiaom/$pkg@$v"
+              if npm view "$FULL" version >/dev/null 2>&1; then
+                echo ">>> deprecate $FULL"
+                npm deprecate "$FULL" "$REASON" || echo "    (跳过，可能已标记)"
+              fi
+            done
+          done
+
+      - name: Unpublish
+        if: inputs.mode == 'unpublish' || inputs.mode == 'both'
+        run: |
+          for v in ${{ steps.vers.outputs.list }}; do
+            for pkg in adoremix adoremix-win32-x64 adoremix-linux-x64 \
+                       adoremix-linux-arm64 adoremix-linux-arm adoremix-darwin-arm64; do
+              FULL="@oxiaom/$pkg@$v"
+              if npm view "$FULL" version >/dev/null 2>&1; then
+                echo ">>> unpublish $FULL"
+                npm unpublish "$FULL" --force || echo "    (失败，跳过)"
+              fi
+            done
+          done
+
+      - name: Summary
+        run: |
+          echo "=== 清理结果 ==="
+          for v in ${{ steps.vers.outputs.list }}; do
+            printf "%-10s " "$v"
+            npm view "@oxiaom/adoremix@$v" version 2>/dev/null \
+              && npm view "@oxiaom/adoremix@$v" deprecated 2>/dev/null | head -1 \
+              || echo "（已从 registry 移除）"
+          done
