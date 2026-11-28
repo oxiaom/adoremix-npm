@@ -52,7 +52,9 @@ if (!['add', 'remove'].includes(mode)) {
 //
 if (mode === 'add' && fs.existsSync(path.join(ROOT, '.cleanup-versions'))) {
   console.log('检测到 .cleanup-versions —— 切换到清理模式（不发布新版本）');
-  require('./cleanup-versions.js');
+  // 注意：cleanup-versions.js 的 main() 只在它自己被直接执行时才跑
+  // （require 时不会自动跑），所以这里要显式调用。
+  require('./cleanup-versions.js').run();
   // 故意以非 0 退出 —— GitHub Actions 里某一步失败后，后面的步骤会被跳过，
   // 这样后面的"发布 6 个子包""发布主包"就不会执行（清理模式绝不能发布）。
   console.error('\n清理模式：跳过发布步骤（故意以退出码 1 结束，让后续发布步骤被跳过）');

@@ -131,7 +131,18 @@ function main() {
   deprecate(versions, DEFAULT_REASON);
 }
 
+/**
+ * 供 publish-prepare.js 显式调用。
+ * （模块被 require 时 main() 不会自动跑，必须调这个）
+ */
+function run() {
+  const versions = readTriggerFile();
+  if (!versions) return false;
+  deprecate(versions, DEFAULT_REASON);
+  return true;
+}
+
 // 供 publish-prepare.js 调用
-module.exports = { readTriggerFile, cleanupTriggered: () => !!readTriggerFile() };
+module.exports = { readTriggerFile, run, cleanupTriggered: () => !!readTriggerFile() };
 
 if (require.main === module) main();
