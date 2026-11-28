@@ -1,0 +1,137 @@
+'use strict';
+
+/**
+ * 清理 npm 上已废弃/被取代的历史版本。
+ *
+ * 怎么用（不需要改 workflow 文件 —— GitHub OAuth token 没有 workflow scope，
+ * 改不了 .github/workflows/ 下的东西）：
+ *
+ *   1. 在仓库根目录放一个 .cleanup-versions 文件，内容写要清理的版本号
+ *      （空格分隔），比如：
+ *          echo "1.0.82 1.0.84" > .cleanup-versions
+ *
+ *   2. 触发已有的 release workflow（workflow_dispatch）：
+ *          gh workflow run release.yml --repo oxiaom/adoremix-npm -f version=1.0.102
+ *
+ *      publish-prepare.js 会看到 .cleanup-versions 存在，就切换成清理模式，
+ *      不再发布新版本，只做 deprecate。
+ *
+ *   3. 清理完把 .cleanup-versions 删掉。
+ *
+ * 为什么用 deprecate 而不是 unpublish：
+ *   deprecate —— 版本还在 registry，npm install 会打黄条警告"别用这个"，
+ *                已经 lock 了该版本的客户不受影响。
+ *   unpublish —— 彻底删掉，已经 lock 的客户 npm install 直接失败（找不到版本）。
+ *                npm 官方也不建议随便 unpublish。
+ *
+ * 单独跑（本地有写权限的 token 时）：
+ *   node scripts/cleanup-versions.js 1.0.82 1.0.84
+ */
+
+const { execSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const TRIGGER_FILE = path.join(ROOT, '.cleanup-versions');
+
+const SUBPKGS = [
+  'adoremix',
+  'adoremix-win32-x64',
+  'adoremix-linux-x64',
+  'adoremix-linux-arm64',
+  'adoremix-linux-arm',
+  'adoremix-darwin-arm64',
+];
+
+// 默认清单：changelog 明确标注废弃/被取代的版本。
+//   1.0.82  darwin 包有缺陷，已被 1.0.83 取代
+//   1.0.84  已废弃：二进制不含代码审查修复，请用 1.0.85
+//   1.0.86  darwin-arm64 本版未重建，沿用 1.0.85 的二进制
+//   1.0.92  darwin-arm64 子包发布卡住，该版本 darwin 平台不可用
+//   1.0.93  为修 1.0.92 而发的过渡版
+//   1.0.96  无 changelog 记录；且 install --force 会覆盖客户现场的 .Adore.db
+const DEFAULT_VERSIONS = ['1.0.82', '1.0.84', '1.0.86', '1.0.92', '1.0.93', '1.0.96'];
+
+const DEFAULT_REASON =
+  '该版本存在已知缺陷或已被后续版本取代，请升级到最新版本';
+
+function readTriggerFile() {
+  if (!fs.existsSync(TRIGGER_FILE)) return null;
+  const raw = fs.readFileSync(TRIGGER_FILE, 'utf-8').trim();
+  if (!raw) return null;
+  const versions = raw.split(/\s+/).filter(Boolean);
+  return versions.length ? versions : null;
+}
+
+function npm(args, opts = {}) {
+  return execSync(`npm ${args}`, {
+    cwd: ROOT,
+    encoding: 'utf-8',
+    stdio: opts.quiet ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    ...opts,
+  });
+}
+
+function exists(pkg, ver) {
+  try {
+    npm(`view @oxiaom/${pkg}@${ver} version`, { quiet: true });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function deprecate(versions, reason) {
+  console.log(`==> 清理版本: ${versions.join(' ')}`);
+  console.log(`==> 原因: ${reason}\n`);
+
+  let ok = 0;
+  let skipped = 0;
+
+  for (const ver of versions) {
+    for (const pkg of SUBPKGS) {
+      const full = `@oxiaom/${pkg}@${ver}`;
+      if (!exists(pkg, ver)) {
+        console.log(`  跳过 ${full}（registry 上没有）`);
+        skipped++;
+        continue;
+      }
+      try {
+        npm(`deprecate "${full}" "${reason}"`, { quiet: true });
+        console.log(`  ✓ ${full}`);
+        ok++;
+      } catch (e) {
+        const msg = ((e.stdout || '') + (e.stderr || '')).trim();
+        // npm 的错误在最后几行，前面是 notice
+        const lines = msg.split('\n').filter(Boolean);
+        const errLine = lines.find((l) => /error|ENYCODE|E401|403|404/i.test(l)) || lines[lines.length - 1] || e.message;
+        console.log(`  ! ${full} 失败: ${errLine.trim()}`);
+        skipped++;
+      }
+    }
+  }
+
+  console.log(`\n==> 完成: 标记 ${ok} 个，跳过 ${skipped} 个`);
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+
+  // 本地直接跑：node scripts/cleanup-versions.js 1.0.82 1.0.84
+  if (argv.length) {
+    deprecate(argv, DEFAULT_REASON);
+    return;
+  }
+
+  // CI 里跑（由 publish-prepare.js 调用）：看触发文件
+  const versions = readTriggerFile();
+  if (!versions) return; // 没有触发文件 —— 什么都不做
+
+  deprecate(versions, DEFAULT_REASON);
+}
+
+// 供 publish-prepare.js 调用
+module.exports = { readTriggerFile, cleanupTriggered: () => !!readTriggerFile() };
+
+if (require.main === module) main();
