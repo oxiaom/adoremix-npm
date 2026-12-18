@@ -296,9 +296,9 @@
                 <div class="form-group">
                     <label>网络接口</label>
                     <select id="interface" name="interface" disabled>
-                        <option value="eth0" selected>eth0 (有线网卡)</option>
+                        <option value="">正在检测网卡...</option>
                     </select>
-                    <small style="color: #888;">仅支持 eth0 有线网卡</small>
+                    <small style="color: #888;">自动检测本机有线网卡；请勿选择虚拟网卡（docker0 / veth 等）</small>
                 </div>
                 <div class="form-group">
                     <label>IP 地址</label>
@@ -576,15 +576,38 @@
                 const modeBadge = document.getElementById('mode-badge');
                 
                 if (data.interfaces && data.interfaces.length > 0) {
-                    const eth0 = data.interfaces.find(i => i.name === 'eth0');
-                    
+                    // 网卡名不能写死 eth0 —— 现代发行版用 systemd 预测命名
+                    // （enp1s0 / eno1 / ens33 …），写死会找不到网卡。
+                    // 这里动态填充下拉框，默认选第一个有 IP 的物理网卡。
+                    const VIRTUAL = /^(lo|docker|veth|br-|virbr|tun|tap|wg)/i;
+                    const sel = document.getElementById('interface');
+                    const prev = sel.value;
+                    sel.innerHTML = '';
+                    data.interfaces.forEach(i => {
+                        const o = document.createElement('option');
+                        o.value = i.name;
+                        o.textContent = i.name + (i.ip ? '  —  ' + i.ip : '  （无 IP）')
+                                      + (VIRTUAL.test(i.name) ? '  [虚拟网卡]' : '');
+                        sel.appendChild(o);
+                    });
+                    sel.disabled = false;
+
+                    // 保持用户上次的选择；否则优先选第一个有 IP 的非虚拟网卡
+                    let target = data.interfaces.find(i => i.name === prev);
+                    if (!target) target = data.interfaces.find(i => i.ip && !VIRTUAL.test(i.name));
+                    if (!target) target = data.interfaces.find(i => !VIRTUAL.test(i.name));
+                    if (!target) target = data.interfaces[0];
+                    sel.value = target.name;
+
+                    const eth0 = target;   // 变量名沿用，下面逻辑不变
+
                     if (eth0) {
                         const ip = eth0.ip || '未获取';
                         const gw = eth0.gateway || '未知';
                         const isDhcp = eth0.dhcp;
                         
                         statusIcon.textContent = ip !== '未获取' ? '🌐' : '📡';
-                        statusTitle.textContent = 'eth0 - 有线网卡已连接';
+                        statusTitle.textContent = eth0.name + ' - 网卡已连接';
                         
                         const cidrToMask = {
                             '8': '255.0.0.0', '16': '255.255.0.0', '24': '255.255.255.0',
@@ -621,8 +644,8 @@
                         toggleDhcp(isDhcp || false);
                     } else {
                         statusIcon.textContent = '⚠️';
-                        statusTitle.textContent = 'eth0 未找到';
-                        statusDetail.textContent = '请检查有线网卡连接';
+                        statusTitle.textContent = '未找到可用网卡';
+                        statusDetail.textContent = '请检查网卡连接，或确认网卡已分配 IP';
                         card.style.background = '#f8d7da';
                         card.style.border = '2px solid #dc3545';
                         modeBadge.textContent = '❌ 未连接';
@@ -653,7 +676,7 @@
             const useDhcp = document.getElementById('use-dhcp').checked;
             
             const data = {
-                interface: 'eth0',
+                interface: document.getElementById('interface').value,
                 ip: document.getElementById('ip').value,
                 netmask: document.getElementById('netmask').value,
                 gateway: document.getElementById('gateway').value,
