@@ -66,6 +66,28 @@ function copyNative(native, workdir, force) {
           return false;
         }
       }
+      // **一律不复制 native 里的 config.ini**。
+      //
+      // native 目录里带了一份过时的 config.ini（端口 13333/16002、缺 Fip、
+      // 缺 askey/ASKEY/key、DevOfflineTimeout=15）—— 那是早期的测试配置，
+      // 和 defaults.js 里的正式默认值（DPort=3333、Meida_port=6002、
+      // DevOfflineTimeout=25、带 Fip 和密钥项）不一致。
+      //
+      // 必须完全排除，而不是"workdir 有才跳过"：
+      //   ensureConfig() 只在 config.ini **不存在**时才生成正确的那份。
+      //   把 native 这份复制过去，它就以为客户已有配置、什么都不做 ——
+      //   结果**全新安装也拿到错配置**：端口 13333 而不是 3333，
+      //   缺 Fip 导致设备连不上。
+      //
+      // 正确做法：一律不复制，配置完全交给 ensureConfig()：
+      //   - 全新安装 → 没有 config.ini → 向导生成正确配置
+      //   - 升级     → 已有 config.ini → ensureConfig 看到存在，原样保留
+      //
+      // 这个坑在 192.168.1.104 和 192.168.1.251 两台实机上踩到过
+      // （两台装完都是 13333/16002，设备连不上）。
+      if (base === 'config.ini' && path.dirname(s) === native.root) {
+        return false;
+      }
       return true;
     }
   });
