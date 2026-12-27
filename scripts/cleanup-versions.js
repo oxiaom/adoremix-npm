@@ -53,8 +53,11 @@ const SUBPKGS = [
 //   1.0.96  无 changelog 记录；且 install --force 会覆盖客户现场的 .Adore.db
 const DEFAULT_VERSIONS = ['1.0.82', '1.0.84', '1.0.86', '1.0.92', '1.0.93', '1.0.96'];
 
+// 1.0.97 起修掉的一个严重问题：adoremix install --force 会用包内过时的
+// config.ini 覆盖客户自己的配置（IP、端口、设备通信密钥全丢）。
+// 1.0.0 ~ 1.0.96 全都有这个 bug，所以统一打上警告。
 const DEFAULT_REASON =
-  '该版本存在已知缺陷或已被后续版本取代，请升级到最新版本';
+  '该版本有已知缺陷：adoremix install --force 会覆盖你现有的 config.ini（IP/端口/设备密钥丢失）。请升级到 1.0.97 或更高版本。';
 
 function readTriggerFile() {
   if (!fs.existsSync(TRIGGER_FILE)) return null;
@@ -92,11 +95,8 @@ function deprecate(versions, reason) {
   for (const ver of versions) {
     for (const pkg of SUBPKGS) {
       const full = `@oxiaom/${pkg}@${ver}`;
-      if (!exists(pkg, ver)) {
-        console.log(`  跳过 ${full}（registry 上没有）`);
-        skipped++;
-        continue;
-      }
+      // 不预检查存在性 —— 直接 deprecate，版本不存在会报错、跳过。
+      // 预检查（npm view）会让调用次数翻倍，576 个版本时很慢。
       try {
         npm(`deprecate "${full}" "${reason}"`, { quiet: true });
         console.log(`  ✓ ${full}`);
