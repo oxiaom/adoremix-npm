@@ -72,6 +72,11 @@ function npm(args, opts = {}) {
     cwd: ROOT,
     encoding: 'utf-8',
     stdio: opts.quiet ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    // ⚠ 必须有超时 —— 没有的话 npm 命令挂住（网络卡、registry 慢）时
+    // execSync 会一直等，整个 job 就卡死了。
+    // 1.0.87 就是这么卡了 30 多分钟（cancel 掉才结束）。
+    timeout: 60 * 1000,
+    killSignal: 'SIGKILL',
     ...opts,
   });
 }
@@ -106,7 +111,8 @@ function deprecate(versions, reason) {
         // npm 的错误在最后几行，前面是 notice
         const lines = msg.split('\n').filter(Boolean);
         const errLine = lines.find((l) => /error|ENYCODE|E401|403|404/i.test(l)) || lines[lines.length - 1] || e.message;
-        console.log(`  ! ${full} 失败: ${errLine.trim()}`);
+        const why = e.killed ? '（超时被杀）' : '';
+        console.log(`  ! ${full} 失败${why}: ${errLine.trim()}`);
         skipped++;
       }
     }
