@@ -8,7 +8,8 @@ module.exports = {
     exename: '',
     Meida_port: 6002,
     Meida_ip: '127.0.0.1',
-    askey: '96195ab3abb66e4d1ed2e2f1df4728c9',
+    askey: '',
+    ASKEY: '',
     AryLen: 5,
     Check_: 1000,
     RDDATAPORT: 6036,
@@ -55,7 +56,9 @@ module.exports = {
     Fip: '127.0.0.1',
     Fport: 6333,
     TSWait: 3000,
-    key: 'EQTCP2017%$#@!',
+    // 协议通信密钥默认一律留空（键保留，防止程序因缺 key 退出），由安装向导或 config.ini 现场填写，
+    // 不在公开包里携带任何内部协议密钥。
+    key: '',
     task_ip: '127.0.0.1',
     sqltask_port: 3307,
     task_username: 'root',

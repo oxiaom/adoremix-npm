@@ -34,6 +34,8 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const TRIGGER_FILE = path.join(ROOT, '.cleanup-versions');
+const PKGS_FILE = path.join(ROOT, '.cleanup-pkgs');
+const REASON_FILE = path.join(ROOT, '.cleanup-reason');
 
 const SUBPKGS = [
   'adoremix',
@@ -90,16 +92,17 @@ function exists(pkg, ver) {
   }
 }
 
-function deprecate(versions, reason) {
+function deprecate(versions, reason, onlyPkgs) {
   console.log(`==> 清理版本: ${versions.join(' ')}`);
   console.log(`==> 原因: ${reason}\n`);
-
+  const pkgs = onlyPkgs && onlyPkgs.length ? onlyPkgs : SUBPKGS;
   let ok = 0;
   let skipped = 0;
 
   for (const ver of versions) {
-    for (const pkg of SUBPKGS) {
-      const full = `@oxiaom/${pkg}@${ver}`;
+    for (const pkg of pkgs) {
+      const shortName = pkg.replace(/^@oxiaom\//, '');
+      const full = `@oxiaom/${shortName}@${ver}`;
       // 不预检查存在性 —— 直接 deprecate，版本不存在会报错、跳过。
       // 预检查（npm view）会让调用次数翻倍，576 个版本时很慢。
       try {
@@ -141,10 +144,17 @@ function main() {
  * 供 publish-prepare.js 显式调用。
  * （模块被 require 时 main() 不会自动跑，必须调这个）
  */
+function readOptFile(p) {
+  return fs.existsSync(p) ? fs.readFileSync(p, 'utf-8').trim() : '';
+}
+
 function run() {
   const versions = readTriggerFile();
   if (!versions) return false;
-  deprecate(versions, DEFAULT_REASON);
+  const pkgsRaw = readOptFile(PKGS_FILE);
+  const pkgs = pkgsRaw ? pkgsRaw.split(/\s+/).filter(Boolean) : undefined;
+  const reason = readOptFile(REASON_FILE) || DEFAULT_REASON;
+  deprecate(versions, reason, pkgs);
   return true;
 }
 

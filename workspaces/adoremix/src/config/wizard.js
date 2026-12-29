@@ -22,6 +22,16 @@ const QUESTIONS = [
     initial: () => guessLocalIP()
   },
   {
+    type: 'password',
+    name: 'askey',
+    message: '设备通信密钥 askey / ASKEY（与设备固件一致；可留空后改 config.ini）'
+  },
+  {
+    type: 'password',
+    name: 'key',
+    message: '设备协议密钥 key（与设备固件一致；可留空后改 config.ini）'
+  },
+  {
     type: 'text',
     name: 'task_ip',
     message: 'MySQL 主机',
@@ -155,6 +165,10 @@ async function run(current) {
   delete answers._ttsProvider;
   delete answers._minimaxToken;
   delete answers._audio8BaseUrl;
+  // C++ 设备握手读的是大写 ASKEY（main.cpp），向导里填的小写 askey 同步一份过去
+  if (answers.askey) {
+    answers.ASKEY = answers.askey;
+  }
   return answers;
 }
 

@@ -38,6 +38,7 @@ const EXCLUDE_GLOBS = [
   'npp.7.8.9.Installer.exe',
   'tts_local_edg.zip',
   'reqhttp.log',
+  'config.ini',
   'logs',
   'temp',
   'dmp',
