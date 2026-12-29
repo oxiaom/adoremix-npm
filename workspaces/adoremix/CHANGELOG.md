@@ -2,6 +2,25 @@
 
 本文件记录 @oxiaom/adoremix 各版本变更。版本号同步主包 + 4-6 个平台子包。
 
+## 1.0.106 — 2026-12-30
+
+### 新增：报警回调支持 WarningMode 配置（PLAYAS / A1 / A9）
+
+设备回调 `/user/startwarning?pltid=N&dd.mp3` 时，服务端给目标设备下发哪种播放指令，现在由 `config.ini` 的 `[Settings]` 下 `WarningMode` 决定：
+
+```ini
+[Settings]
+; PLAYAS = 默认，旧逻辑 AS+base64("A"+url)，高优先级流，可打断正在播放的 A1
+; A1     = A1+base64(url) 普通单文件播放
+; A9     = A9+base64(url) 新版设备固件高优先级播放
+WarningMode=PLAYAS
+```
+
+- **默认保持 `PLAYAS`**：不写或写非法值都用旧逻辑（高优先级流，可打断正在播放的 A1），老现场升级后行为不变。
+- **`A1`**：普通单文件播放（`A1` + base64(url)），对应内部 `PLAYOFF`。
+- **`A9`**：面向新设备固件的高优先级播放（`A9` + base64(url)）。服务端新增内部命令 `PLAYA9` 与 `SAobj::addMp3listA9()`，直发 `A9` 前缀 + base64(url)，不加多余前缀。
+- 全平台二进制（Windows x64 / Linux x64 / arm64 / arm / macOS arm64）均已用此代码重新编译。
+
 ## 1.0.105 — 2026-12-24
 
 > 1.0.104 的 `linux-x64` 子包因 npm staged 状态未发布成功（包 94.9 MB，

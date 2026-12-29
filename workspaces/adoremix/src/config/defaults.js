@@ -33,6 +33,8 @@ module.exports = {
     DevHeartbeatSend: 'on',
     // 心跳内容：okok / jxxx / alt（交替，兼容新旧固件）
     DevHeartbeatMode: 'alt',
+    // 报警回调（/user/startwarning）播放模式：PLAYAS（默认，高优先级流）/ A1 / A9（新固件高优先级）
+    WarningMode: 'PLAYAS',
     LocalIP: '127.0.0.1',
     ManagePort: 6007,
     Netcross_Port0: 6000,

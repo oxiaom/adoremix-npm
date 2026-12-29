@@ -1521,6 +1521,8 @@ TTS provider 切换**不需要重启**（dispatcher 每次调用都重新读 con
 
 ## 版本历史
 
+- **v1.0.106**: 报警回调新增 `WarningMode` 配置（PLAYAS 默认 / A1 / A9），默认保持旧高优先级 AS 逻辑；A9 对接新固件高优先级播放
+- **v1.0.105**: 修复 `install` 复制包内过时 `config.ini` 覆盖全新安装默认配置的问题（自带 TTS dispatcher）
 - **v1.0.102**: 启动时自检数据库触发器 —— 缺失补建、定义损坏重建、事务内实测验证（设备改音量后 changetime 不再不动）；附 MySQL→SQLite 库转换器与库体检工具
 - **v1.0.101**: 修复上传音频必崩 —— 根因是 libmp3lame 的两个硬限制（stereo interleaved 编码必崩、hip_decode 输入块 8192 会崩），全平台二进制重建
 - **v1.0.100**: 登录不再改 token —— 修"服务重启后客户端上传失败"（改 token 只能手动 `/user/resettoken`）
