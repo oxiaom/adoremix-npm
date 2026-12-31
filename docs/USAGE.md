@@ -1521,6 +1521,7 @@ TTS provider 切换**不需要重启**（dispatcher 每次调用都重新读 con
 
 ## 版本历史
 
+- **v1.0.108**: 精简卡号/IMEI 心跳刷屏日志（仅首次或换卡时打印一次，关闭 auto enroll disabled 刷屏，保留 ONLINE 汇总）
 - **v1.0.107**: 默认配置不再内置协议密钥（askey/ASKEY/key 留空，安装向导可填）；平台子包不再携带测试 config.ini
 - **v1.0.106**: 报警回调新增 `WarningMode` 配置（PLAYAS 默认 / A1 / A9），默认保持旧高优先级 AS 逻辑；A9 对接新固件高优先级播放
 - **v1.0.105**: 修复 `install` 复制包内过时 `config.ini` 覆盖全新安装默认配置的问题（自带 TTS dispatcher）
